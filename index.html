@@ -2,8 +2,15 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>每日花了呗 · 小猫多币种记账本 | CNY · HKD · EUR</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="每日花了呗" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#FFF9F2" />
+  <link rel="icon" type="image/png" href="apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>每日花了呗 · DaYuan Notes | CNY · HKD · EUR</title>
   <style>
     /* =========================================================
        1. 原版可爱小猫主题皮肤变量（5 套温暖奶油手账配色）
@@ -1094,6 +1101,42 @@
 
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+    /* 微信内置浏览器防丢提示横幅 */
+    .wechat-warn-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #FFF3E0;
+      border: 2px solid #F59E0B;
+      border-radius: 18px;
+      padding: 13px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+      font-size: 12.5px;
+      color: #6B3B00;
+    }
+
+    .wechat-warn-banner.show { display: flex; }
+
+    .backup-textarea {
+      width: 100%;
+      min-height: 82px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-input);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-main);
+      resize: vertical;
+      outline: none;
+      margin-top: 8px;
+    }
+
+    .backup-textarea:focus { border-color: var(--primary); }
+
     .footer-note { text-align: center; margin-top: 26px; font-size: 12px; color: var(--text-muted); font-weight: 600; }
 
     @media (max-width: 980px) {
@@ -1113,6 +1156,18 @@
 </head>
 <body data-theme="orange">
   <div class="container">
+    <!-- ==================== 微信浏览器防丢提醒条 ==================== -->
+    <div class="wechat-warn-banner" id="wechatWarnBanner">
+      <div style="flex: 1; min-width: 220px;">
+        <strong>⚠️ 检测到正在微信内打开（易清缓存丢账单！）</strong><br />
+        建议先点右侧「复制数据搬家」，再点微信右上角 <strong>··· → 在浏览器中打开</strong>（Safari / Chrome）并添加到手机桌面使用更稳妥。
+      </div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <button type="button" class="pill-btn primary" id="wechatQuickCopyBtn" style="padding: 6px 12px; font-size: 12px;">📋 复制数据搬家</button>
+        <button type="button" class="pill-btn" id="dismissWechatBannerBtn" style="padding: 6px 10px; font-size: 12px;">我知道了</button>
+      </div>
+    </div>
+
     <!-- ==================== 顶部栏 ==================== -->
     <header class="topbar">
       <div class="brand">
@@ -1565,6 +1620,26 @@
       <div class="modal-header">
         <h3>💾 本地数据安全中心</h3>
         <button class="modal-close" data-close="backupModal">✕</button>
+      </div>
+
+      <div class="soft-box" style="border-color: var(--primary); background: var(--primary-soft);">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <div>
+            <h4 style="font-size: 13.5px;">📋 手机 / 微信一键搬家（复制与粘贴备份码）</h4>
+            <p style="font-size: 11.5px; color: var(--text-sub);">微信里无法下载文件时，点「复制全部数据」→ 切到 Safari/Chrome 打开本页 → 粘贴恢复，账单零丢失！</p>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="pill-btn primary" id="copyBackupCodeBtn">📋 复制全部数据</button>
+            <button type="button" class="pill-btn" id="togglePasteBoxBtn">📥 粘贴恢复</button>
+          </div>
+        </div>
+        <div id="backupCodePanel" style="display: none;">
+          <textarea id="backupCodeTextarea" class="backup-textarea" placeholder="在此粘贴之前复制的备份数据文本..."></textarea>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+            <span id="backupCodeHint" style="font-size: 11.5px; color: var(--text-sub);">提示：若微信未自动复制到剪贴板，可全选上方文本框手动复制。</span>
+            <button type="button" class="pill-btn primary" id="applyPasteRestoreBtn" style="padding: 6px 12px; font-size: 12px;">确认从文本恢复</button>
+          </div>
+        </div>
       </div>
 
       <div class="soft-box" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -2944,8 +3019,95 @@
         showToast("账单已修改 🐾");
       });
 
-      // 备份导出
-      document.getElementById("openBackupBtn").addEventListener("click", () => openModal("backupModal"));
+      // 备份导出 & 微信一键复制搬家
+      const restoreFromJsonString = (rawText) => {
+        try {
+          const trimmed = String(rawText || "").trim().replace(/^DAYUAN_BACKUP::/, "");
+          const parsed = JSON.parse(trimmed);
+          const incoming = parsed?.data && Array.isArray(parsed.data.transactions) ? parsed.data : parsed;
+          if (!Array.isArray(incoming?.transactions)) throw new Error("bad");
+          if (!confirm(`检测到 ${incoming.transactions.length} 条账单记录，确定恢复覆盖当前数据吗？`)) return false;
+          state = {
+            ...createInitialState(),
+            ...incoming,
+            unlockedSkins: Array.from(new Set(["orange", ...(incoming.unlockedSkins || [])]))
+          };
+          checkAndUnlockSkins(false);
+          saveState();
+          renderAll();
+          closeModal("backupModal");
+          showToast("备份恢复成功！欢迎回来 🐱");
+          return true;
+        } catch {
+          showToast("恢复失败：请确认粘贴或选择的是完整的备份数据");
+          return false;
+        }
+      };
+
+      const copyBackupToClipboard = async (openModalIfNeeded = true) => {
+        const payloadStr = "DAYUAN_BACKUP::" + JSON.stringify({ app: "MeiRiHuaLeBei-Cat", version: 1, data: state });
+        let copied = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(payloadStr);
+            copied = true;
+          }
+        } catch {}
+        if (!copied) {
+          const ta = document.createElement("textarea");
+          ta.value = payloadStr;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, payloadStr.length);
+          try { copied = document.execCommand("copy"); } catch {}
+          ta.remove();
+        }
+        if (copied) {
+          showToast("全部账单数据已复制！切到 Safari/Chrome 粘贴即可搬家 📋");
+        } else {
+          if (openModalIfNeeded) openModal("backupModal");
+          document.getElementById("backupCodePanel").style.display = "block";
+          const box = document.getElementById("backupCodeTextarea");
+          box.value = payloadStr;
+          box.focus();
+          box.select();
+          document.getElementById("backupCodeHint").textContent = "已生成备份数据，请长按上方文本框全选复制，再到浏览器粘贴恢复。";
+          showToast("请长按文本框全选复制数据 📋");
+        }
+      };
+
+      // 检测微信内置浏览器
+      if (/MicroMessenger/i.test(navigator.userAgent || "")) {
+        document.getElementById("wechatWarnBanner").classList.add("show");
+      }
+      document.getElementById("wechatQuickCopyBtn").addEventListener("click", () => copyBackupToClipboard(true));
+      document.getElementById("dismissWechatBannerBtn").addEventListener("click", () => {
+        document.getElementById("wechatWarnBanner").classList.remove("show");
+      });
+
+      document.getElementById("openBackupBtn").addEventListener("click", () => {
+        document.getElementById("backupCodePanel").style.display = "none";
+        openModal("backupModal");
+      });
+      document.getElementById("copyBackupCodeBtn").addEventListener("click", () => copyBackupToClipboard(false));
+      document.getElementById("togglePasteBoxBtn").addEventListener("click", () => {
+        const panel = document.getElementById("backupCodePanel");
+        const showing = panel.style.display === "block";
+        panel.style.display = showing ? "none" : "block";
+        if (!showing) {
+          const box = document.getElementById("backupCodeTextarea");
+          box.value = "";
+          box.focus();
+          document.getElementById("backupCodeHint").textContent = "把刚才复制的数据粘贴到上方，点右侧按钮即可恢复全部账单。";
+        }
+      });
+      document.getElementById("applyPasteRestoreBtn").addEventListener("click", () => {
+        restoreFromJsonString(document.getElementById("backupCodeTextarea").value);
+      });
+
       document.getElementById("exportJsonBtn").addEventListener("click", () => {
         const blob = new Blob([JSON.stringify({ app: "MeiRiHuaLeBei-Cat", version: 1, data: state }, null, 2)], { type: "application/json;charset=utf-8" });
         downloadBlob(blob, `meirihualebei-backup-${getTodayStr()}.json`);
@@ -2955,26 +3117,7 @@
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const parsed = JSON.parse(reader.result);
-            const incoming = parsed?.data && Array.isArray(parsed.data.transactions) ? parsed.data : parsed;
-            if (!Array.isArray(incoming?.transactions)) throw new Error("bad");
-            if (!confirm(`检测到 ${incoming.transactions.length} 条账单记录，确定恢复覆盖当前数据吗？`)) return;
-            state = {
-              ...createInitialState(),
-              ...incoming,
-              unlockedSkins: Array.from(new Set(["orange", ...(incoming.unlockedSkins || [])]))
-            };
-            checkAndUnlockSkins(false);
-            saveState();
-            renderAll();
-            closeModal("backupModal");
-            showToast("备份恢复成功 🐱");
-          } catch {
-            showToast("导入失败：无效的 .json 备份文件");
-          }
-        };
+        reader.onload = () => restoreFromJsonString(reader.result);
         reader.readAsText(file);
         e.target.value = "";
       });
