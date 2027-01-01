@@ -2,13 +2,14 @@
   "name": "每日花了呗 · DaYuan Notes",
   "short_name": "每日花了呗",
   "description": "CNY / HKD / EUR 三币种小猫记账本，纯本地安全存储",
-  "start_url": "./",
+  "start_url": "/DaYuan-Notes/",
+  "scope": "/DaYuan-Notes/",
   "display": "standalone",
   "background_color": "#FFF9F2",
   "theme_color": "#EE8636",
   "icons": [
     {
-      "src": "apple-touch-icon.png",
+      "src": "/DaYuan-Notes/apple-touch-icon.png?v=2",
       "sizes": "180x180",
       "type": "image/png",
       "purpose": "any maskable"
